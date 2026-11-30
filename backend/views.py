@@ -323,3 +323,28 @@ class PartnerState(APIView):
         shop.save()
 
         return Response({'Status': True, 'state': shop.state})
+
+
+class PartnerOrders(APIView):
+    permission_classes=[IsAuthenticated]
+
+    def get(self, request):
+        if request.user.type != 'shop':
+            return Response({'Status': False, 'Error': 'Только для магазинов'}, status=403)
+
+        shop = request.user.shop
+        if not shop:
+            return Response({'Status': False, 'Error': 'Магазин не привязан'}, status=400)
+
+        orders = Order.objects.filter(
+            order_items__product_info__shop=shop
+        ).exclude(
+            status='basket'
+        ).distinct().prefetch_related(
+            'order_items__product_info__product',
+            'order_items__product_info__shop',
+            'contact'
+        ).order_by('-dt')
+
+        serializer = OrderSerializer(orders, many=True)
+        return Response(serializer.data)
