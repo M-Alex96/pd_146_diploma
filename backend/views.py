@@ -294,3 +294,32 @@ class ConfirmAccount(APIView):
         token.delete()
 
         return Response({'Status': True, 'Message': 'Аккаунт успешно подтверждён'})
+
+class PartnerState(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        if request.user.type != 'shop':
+            return Response({'Status': False, 'Error': 'Только для магазинов'}, status=403)
+
+        shop = request.user.shop
+        if not shop:
+            return Response({'Status': False, 'Error': 'Магазин не привязан'}, status=400)
+        return Response({'Status': True, 'state': shop.state})
+
+    def post(self, request):
+        if request.user.type != 'shop':
+            return Response({'Status': False, 'Error': 'Только для магазинов'}, status=403)
+
+        shop = request.user.shop
+        if not shop:
+            return Response({'Status': False, 'Error': 'Магазин не привязан'}, status=400)
+
+        state = request.data.get('state')
+        if state is None:
+            return Response({'Status': False, 'Error': 'Необходим параметр state'}, status=400)
+
+        shop.state = bool(state)
+        shop.save()
+
+        return Response({'Status': True, 'state': shop.state})

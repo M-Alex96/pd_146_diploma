@@ -3,7 +3,7 @@ from django.urls import path
 from rest_framework_simplejwt.views import TokenRefreshView
 
 from backend.views import ShopViewSet, ProductInfoViewSet, OrderViewSet, ContactViewSet, ObtainTokenPairView, \
-    RegistrationView, PartnerUpdate, ConfirmAccount
+    RegistrationView, PartnerUpdate, ConfirmAccount, PartnerState
 
 router = DefaultRouter()
 router.register('shops', ShopViewSet)
@@ -16,5 +16,6 @@ urlpatterns = [
     path('refresh/', TokenRefreshView.as_view(), name='token_refresh'),
     path('registration/', RegistrationView.as_view(), name='registration'),
     path('user/confirm/', ConfirmAccount.as_view(), name='user-confirm'),
-    path('partner/update', PartnerUpdate.as_view(), name='partner-update')
+    path('partner/update', PartnerUpdate.as_view(), name='partner-update'),
+    path('partner/state', PartnerState.as_view(), name='partner-state'),
 ] + router.urls
