@@ -263,7 +263,6 @@ class OrderViewSet(viewsets.ModelViewSet):
         })
 
 
-
 class ContactViewSet(viewsets.ModelViewSet):
     queryset = Contact.objects.all()
     serializer_class = ContactSerializer
@@ -274,3 +273,24 @@ class ContactViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         serializer.save(user=self.request.user)
+
+class ConfirmAccount(APIView):
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        email = request.data.get('email')
+        token_key = request.data.get('token')
+
+        if not email or not token_key:
+            return Response({'Status': False, 'Error': 'Необходимы email и token'}, status = status.HTTP_400_BAD_REQUEST)
+        try:
+            user = User.objects.get(email=email)
+            token = ConfirmEmailToken.objects.get(user=user, key = token_key)
+        except (User.DoesNotExist, ConfirmEmailToken.DoesNotExist):
+            return Response({'Status': False, 'Error': 'Неверный email или токен'}, status=status.HTTP_400_BAD_REQUEST)
+
+        user.is_active = True
+        user.save()
+        token.delete()
+
+        return Response({'Status': True, 'Message': 'Аккаунт успешно подтверждён'})
