@@ -1,6 +1,6 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as UA
-from backend.models import Shop, User, Category, Product, ProductInfo, Parameter, ProductParameter, Contact, Order, OrderItem
+from backend.models import Shop, User, Category, Product, ProductInfo, Parameter, ProductParameter, Contact, Order, OrderItem, ConfirmEmailToken
 
 
 @admin.register(User)
@@ -79,3 +79,8 @@ class OrderAdmin(admin.ModelAdmin):
 class OrderItemAdmin(admin.ModelAdmin):
     list_display = ('order', 'product_info', 'quantity')
     list_filter = ('order__status',)
+
+@admin.register(ConfirmEmailToken)
+class ConfirmEmailToken(admin.ModelAdmin):
+    list_display = ('user', 'key', 'created_at')
+    search_fields = ('user__email', 'key')
