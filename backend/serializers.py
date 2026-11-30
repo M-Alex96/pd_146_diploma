@@ -24,6 +24,7 @@ class RegistrationSerializer(serializers.ModelSerializer):
             last_name=validated_data.get('last_name', ''),
             first_name=validated_data.get('first_name', ''),
             type=validated_data.get('type', 'buyer'),
+            is_active=False,
         )
         return user
 
