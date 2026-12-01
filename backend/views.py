@@ -1,3 +1,4 @@
+from django.contrib.auth.tokens import PasswordResetTokenGenerator
 from django.core.mail import send_mail
 from django.db import transaction
 from django.conf import settings
@@ -16,6 +17,10 @@ from backend.filters import ProductInfoFilter
 from backend.models import *
 from backend.serializers import ShopSerializer, ObtainTokenPairSerializer, RegistrationSerializer, \
     ProductInfoSerializer, OrderSerializer, ContactSerializer
+from django.contrib.auth.tokens import PasswordResetTokenGenerator
+from django.utils.http import urlsafe_base64_encode, urlsafe_base64_decode
+from django.utils.encoding import force_bytes, force_str
+import uuid
 
 
 class PartnerUpdate(APIView):
@@ -96,11 +101,29 @@ class RegistrationView(APIView):
         serializer = RegistrationSerializer(data=request.data)
         if serializer.is_valid():
             user=serializer.save()
+            token = ConfirmEmailToken.objects.create(user=user)
+
+            message = (
+                f'Для подтверждения аккаунта отправьте POST-запрос на /api/v1/user/confirm/\n'
+                f'email: {user.email}\n'
+                f'token: {token.key}\n\n'
+            )
+
+            send_mail(
+                subject='Подтверждение регистрации',
+                message=message,
+                from_email=settings.DEFAULT_FROM_EMAIL,
+                recipient_list=[user.email],
+                fail_silently=False,
+            )
+
             return Response({
-                'message': 'Пользователь успешно зарегистрирован',
+                'Status': True,
+                'Message': 'Пользователь успешно зарегестрирован. Проверьте email для подтверждения',
                 'user_id': user.id,
                 'email': user.email
             }, status=status.HTTP_201_CREATED)
+
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 class ObtainTokenPairView(TokenObtainPairView):
@@ -348,3 +371,64 @@ class PartnerOrders(APIView):
 
         serializer = OrderSerializer(orders, many=True)
         return Response(serializer.data)
+
+class PasswordResetRequest(APIView):
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        email = request.data.get('email')
+        if not email:
+            return Response({'Status': False, 'Error': 'Необходим email'}, status=400)
+        try:
+            user=User.objects.get(email=email)
+        except User.DoesNotExist:
+            # Не сообщаем в ответе, что email существует (безопасность)
+            return Response({'Status': True, 'Message': 'Письмо отправлено на email'})
+
+        token_generator = PasswordResetTokenGenerator()
+        token = token_generator.make_token(user)
+        uid = urlsafe_base64_encode(force_bytes(user.pk))
+
+        message = (
+            f'Используйте следующие данные для смены пароля:\n'
+            f'uid: {uid}\n'
+            f'token: {token}\n\n'
+        )
+
+        send_mail(
+            subject='Сброс пароля',
+            message=message,
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            recipient_list=[email],
+            fail_silently=False,
+        )
+
+        return Response({
+            'Status': True,
+            'Message': 'Письмо отправлено на email'
+        })
+
+class PasswordResetConfirm(APIView):
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        uid = request.data.get('uid')
+        token = request.data.get('token')
+        password = request.data.get('password')
+
+        if not all([uid, token, password]):
+            return Response({'Status': False, 'Error': 'Необходимы uid, token и password'},status=400)
+        try:
+            user_id = force_str(urlsafe_base64_decode(uid))
+            user = User.objects.get(pk=user_id)
+        except (TypeError, ValueError, OverflowError, User.DoesNotExist):
+            return Response({'Status': False, 'Error': 'Неверный uid'}, status=400)
+
+        token_generator = PasswordResetTokenGenerator()
+        if not token_generator.check_token(user, token):
+            return Response({'Status': False, 'Error': 'Неверный или устаревший токен'}, status=400)
+
+        user.set_password(password)
+        user.save()
+
+        return Response({'Status': True, 'Message': 'Пароль успешно изменён'})
