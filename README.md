@@ -38,8 +38,8 @@ Backend-приложение на Django REST Framework для автомати�
 ### 1. Клонирование и окружение
 
 ```bash
-git clone <url-репозитория>
-cd <имя-проекта>
+git clone https://github.com/M-Alex96/pd_146_diploma
+cd pd_146_diploma
 python -m venv venv
 source venv/bin/activate (Linux/macOS)
 или venv\Scripts\activate (Windows)
